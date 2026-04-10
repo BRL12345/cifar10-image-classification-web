@@ -1,145 +1,170 @@
-# CIFAR-10 Image Classification with CNN (PyTorch)
+# CIFAR-10 Image Classification: CNN vs ResNet (PyTorch)
 
 ## 📌 Project Overview
 
 This project builds a complete deep learning pipeline for image classification on the CIFAR-10 dataset using PyTorch.
-
-Unlike a simple training script, this project focuses on:
-
-* understanding training dynamics (underfitting vs overfitting)
-* improving model performance through systematic optimization
-* building a modular and reproducible training framework
-
-The project simulates a real-world deep learning workflow, including debugging, tuning, evaluation, and visualization.
+It focuses on comparing a custom Convolutional Neural Network (CNN) with a ResNet-18 model to analyze the impact of network depth and residual connections.
 
 ---
 
-## 🧠 Model Architecture
+## 🎯 Objectives
 
-**Input:** 3 × 32 × 32 RGB images
-
-The model is a lightweight Convolutional Neural Network (CNN):
-
-* Conv Block 1: 3 → 32
-* Conv Block 2: 32 → 64
-* Conv Block 3: 64 → 128
-* Fully Connected Layers with Dropout
-* Final classification into 10 classes
-
-Each convolutional block consists of:
-
-Conv → BatchNorm → ReLU → MaxPool
+* Implement a full training pipeline (data loading, training, evaluation, visualization)
+* Compare CNN and ResNet performance on CIFAR-10
+* Analyze training behavior using loss curves, accuracy curves, and confusion matrices
+* Understand the effect of residual connections (skip connections)
 
 ---
 
-## ⚙️ Training Strategy
+## 🧠 Models
 
-The training process incorporates multiple optimization techniques:
+### 1️⃣ Custom CNN
 
-* **Loss Function:** CrossEntropyLoss
-* **Optimizer:** SGD → Adam (for faster convergence)
-* **Learning Rate Scheduler:** StepLR
-* **Regularization:** Dropout
-* **Early Stopping:** Prevent overfitting
+* 3 convolution blocks (Conv + BN + ReLU + Pooling)
+* Fully connected classifier
+* Lightweight baseline model
 
-### 📦 Data Augmentation
+### 2️⃣ ResNet-18
 
-* RandomHorizontalFlip
-* RandomCrop
-
----
-
-## ⚙️ Training Details
-
-* **Epochs:** 50
-* **Batch Size:** 64
-* **Learning Rate:** 0.001
-* **Device:** GPU (if available)
+* Standard ResNet architecture
+* Uses residual (skip) connections
+* Deeper network with stronger feature extraction ability
 
 ---
 
-## 📊 Results & Analysis
+## ⚙️ Training Setup
 
-| Metric              | Value |
-| ------------------- | ----- |
-| Train Accuracy      | ~66%  |
-| Validation Accuracy | ~73%  |
-| Best Val Loss       | ~0.78 |
+* Dataset: CIFAR-10
+* Optimizer: Adam
+* Learning rate: 0.001
+* Batch size: 64
+* Epochs: 30
+* Scheduler: StepLR (step=10, gamma=0.5)
+* Data augmentation:
 
-### 🔍 Observations
-
-* Validation accuracy is higher than training accuracy, mainly due to:
-
-  * Data augmentation applied only during training
-  * Regularization effects such as Dropout
-
-* Initial performance (~40%) was significantly improved through:
-
-  * Optimizer change (SGD → Adam)
-  * Learning rate tuning
-  * Data augmentation
-
-* The model shows stable convergence without severe overfitting.
+  * RandomCrop
+  * RandomHorizontalFlip
+* Normalization: CIFAR-10 mean & std
+* Early Stopping: patience = 5
 
 ---
 
-## 📈 Visualization
+## 📊 Results
 
-Training and validation loss curves:
+### 🔹 CNN
 
-![Loss Curve](loss_curve.png)
+* Validation Accuracy: **~82%–83%**
+* Training is stable and converges well
+* No obvious overfitting
+* Slight confusion between similar classes (cat vs dog, bird vs airplane)
 
 ---
 
-## 🚀 How to Run
+### 🔹 ResNet-18
 
-### 1. Install dependencies
+* Validation Accuracy: **~85%–88%**
+* Faster convergence than CNN
+* Higher final accuracy
+* Better performance on difficult classes
 
-```bash
-pip install torch torchvision matplotlib
+---
+
+## 📈 Training Analysis
+
+### Accuracy Curve
+
+* CNN: Gradual improvement, stable convergence
+* ResNet: Faster convergence and smoother curve
+
+### Loss Curve
+
+* CNN: Steady decrease, slight fluctuation in later stage
+* ResNet: Faster loss reduction and better optimization
+
+---
+
+## 🔍 Confusion Matrix Analysis
+
+### CNN
+
+* Good performance on:
+
+  * automobile, ship, truck
+* Common confusion:
+
+  * cat vs dog
+  * bird vs airplane
+
+### ResNet
+
+* Improved classification across most classes
+* Reduced confusion in:
+
+  * bird vs airplane
+  * deer vs horse
+* Still slight confusion in:
+
+  * cat vs dog (fine-grained features)
+
+---
+
+## 🚀 Key Findings
+
+* ResNet significantly outperforms CNN in both accuracy and convergence speed
+* Residual connections help training deeper networks effectively
+* Training strategy (data augmentation, normalization, scheduler) greatly impacts performance
+* Confusion matrix reveals class-level weaknesses beyond overall accuracy
+
+---
+
+## 📁 Project Structure
+
+```
+CIFAR10-Project/
+│── train.py
+│── model.py
+│── config.py
+│── utils.py
+│── outputs/
+│   ├── cnn/
+│   └── resnet/
+│── checkpoints/
 ```
 
-### 2. Train the model
+---
 
-```bash
-python train.py
-```
+## 💡 Future Work
+
+* Try deeper models (ResNet34, ResNet50)
+* Add pretrained weights
+* Use advanced augmentation (CutMix, MixUp)
+* Hyperparameter tuning
+* Deploy model (Flask / FastAPI)
 
 ---
 
-## 📂 Project Structure
+## 🎤 Interview Highlights
 
-```
-├── train.py          # Training pipeline
-├── model.py          # CNN model definition
-├── dataset.py        # Data loading & preprocessing
-├── config.py         # Hyperparameter configuration
-├── utils.py          # Helper functions
-├── loss_curve.png    # Training visualization
-├── best_model.pth    # Saved model
-└── README.md
-```
+* Built a full deep learning training pipeline from scratch
+* Compared CNN vs ResNet with quantitative and visual analysis
+* Improved model performance from ~70% → ~85%+
+* Demonstrated understanding of residual learning and generalization
 
 ---
 
-## 💡 Key Learnings
+## 🛠 Tech Stack
 
-* Built a complete deep learning training pipeline from scratch
-* Learned how to diagnose underfitting and overfitting
-* Improved accuracy from ~40% to ~70%+ through systematic tuning
-* Gained hands-on experience in model optimization and debugging
-
----
-
-## 🔧 Future Work
-
-* Replace CNN with ResNet for improved performance
-* Apply advanced data augmentation (CutMix, MixUp)
-* Extend the pipeline to medical image classification tasks
+* Python
+* PyTorch
+* torchvision
+* matplotlib
+* numpy
 
 ---
 
-## 👤 Author
+## 📬 Author
 
 Ronglin Bai
-Graduate Student in Artificial Intelligence
+(Master Student in Artificial Intelligence)
+
+---
