@@ -1,12 +1,29 @@
-# PyCharm
-.idea/
-
 # Python
-__pycache__/
+
+**pycache**/
 *.pyc
 
-# Dataset
-data/
+# PyTorch
 
-# Model
 *.pth
+
+# TensorBoard
+
+runs/
+
+# Outputs
+
+outputs/
+
+# Checkpoints
+
+checkpoints/
+
+# IDE
+
+.idea/
+
+# System
+
+.DS_Store
+Thumbs.db

@@ -1,197 +1,445 @@
-import torch
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
+# =========================
+# 1. Import
+# =========================
 import os
-import random
-import numpy as np
+import matplotlib
 
-from torch.utils.data import DataLoader
-from torchvision import datasets, transforms
+import torch
+from torch.utils.tensorboard import SummaryWriter
 
-from model import get_model
 from config import *
-from utils import save_model, plot_confusion_matrix, compute_per_class_accuracy
+
+from dataset import get_dataloader
+
+from utils import (
+    set_seed,
+    save_model,
+    plot_loss_curve,
+    plot_acc_curve,
+    save_results
+)
+
+from evaluate import evaluate_model
+
+from logger import create_logger
+
+# matplotlib backend
+matplotlib.use("Agg")
+
+# 防止 MKL 冲突
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 
 # =========================
-# 创建目录
+# 2. Main
 # =========================
-os.makedirs(checkpoint_dir, exist_ok=True)
-os.makedirs("outputs", exist_ok=True)
+def main():
 
-# =========================
-# 固定随机种子
-# =========================
-def set_seed(seed):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+    # =========================
+    # 2.1 Seed
+    # =========================
+    set_seed(seed)
 
-set_seed(seed)
+    # =========================
+    # Auto Create Directories
+    # =========================
+    os.makedirs(
+        checkpoint_dir,
+        exist_ok=True
+    )
 
-# =========================
-# 设备
-# =========================
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print("使用设备:", device)
+    os.makedirs(
+        output_dir,
+        exist_ok=True
+    )
 
-# =========================
-# 数据
-# =========================
-transform_train = transforms.Compose([
-    transforms.RandomHorizontalFlip(),
-    transforms.RandomCrop(32, padding=4),
-    transforms.ToTensor(),
-    transforms.Normalize((0.4914,0.4822,0.4465),
-                         (0.2023,0.1994,0.2010))
-])
+    os.makedirs(
+        log_dir,
+        exist_ok=True
+    )
 
-transform_test = transforms.Compose([
-    transforms.ToTensor(),
-    transforms.Normalize((0.4914,0.4822,0.4465),
-                         (0.2023,0.1994,0.2010))
-])
+    # =========================
+    # 2.2 TensorBoard
+    # =========================
+    writer = SummaryWriter(
+        log_dir=log_dir
+    )
 
-train_dataset = datasets.CIFAR10("./data", train=True, download=True, transform=transform_train)
-val_dataset = datasets.CIFAR10("./data", train=False, download=True, transform=transform_test)
+    # =========================
+    # 2.3 Logger
+    # =========================
+    logger = create_logger(
+        output_dir
+    )
 
-train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
-val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
+    logger.info(
+        f"TensorBoard Log Dir: {log_dir}"
+    )
 
-# =========================
-# 模型
-# =========================
-model = get_model(model_name).to(device)
-print("当前模型:", model_name)
+    # =========================
+    # 2.4 Device
+    # =========================
+    device = torch.device(
+        "cuda"
+        if torch.cuda.is_available()
+        else "cpu"
+    )
 
-# =========================
-# 优化器
-# =========================
-loss_fn = torch.nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
+    logger.info(
+        f"Using Device: {device}"
+    )
 
-# =========================
-# 训练
-# =========================
-best_val_loss = float("inf")
-counter = 0
+    logger.info(
+        f"Experiment: {experiment_name}"
+    )
 
-train_loss_list, val_loss_list = [], []
-train_acc_list, val_acc_list = [], []
+    # =========================
+    # 2.5 DataLoader
+    # =========================
+    train_loader, val_loader = get_dataloader(
+        batch_size=batch_size,
+        num_workers=num_workers
+    )
 
-for epoch in range(epochs):
-    print(f"\nEpoch {epoch+1}/{epochs}")
+    # =========================
+    # 2.6 Create Model
+    # =========================
+    if model_name == "cnn":
 
-    model.train()
-    total_loss, correct, total = 0, 0, 0
+        from models.cnn import CNNModel
 
-    for imgs, labels in train_loader:
-        imgs, labels = imgs.to(device), labels.to(device)
+        model = CNNModel(
+            num_classes=num_classes
+        )
 
-        outputs = model(imgs)
-        loss = loss_fn(outputs, labels)
+    elif model_name == "resnet":
 
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
+        from models.resnet import ResNetModel
 
-        total_loss += loss.item()
-        preds = outputs.argmax(1)
-        correct += (preds == labels).sum().item()
-        total += labels.size(0)
+        model = ResNetModel(
+            num_classes=num_classes,
+            use_pretrained=use_pretrained
+        )
 
-    train_loss = total_loss / len(train_loader)
-    train_acc = correct / total
+    else:
 
-    model.eval()
-    val_loss, correct, total = 0, 0, 0
+        raise ValueError(
+            "Wrong model_name"
+        )
 
-    all_preds, all_labels = [], []
+    model = model.to(device)
 
-    with torch.no_grad():
-        for imgs, labels in val_loader:
-            imgs, labels = imgs.to(device), labels.to(device)
+    # =========================
+    # 2.7 Loss Function
+    # =========================
+    loss_fn = torch.nn.CrossEntropyLoss()
+
+    # =========================
+    # 2.8 Optimizer
+    # =========================
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=learning_rate
+    )
+
+    # =========================
+    # 2.9 Scheduler
+    # =========================
+    scheduler = (
+        torch.optim.lr_scheduler.StepLR(
+            optimizer,
+            step_size=step_size,
+            gamma=gamma
+        )
+    )
+
+    # =========================
+    # 2.10 Early Stopping
+    # =========================
+    best_val_loss = float("inf")
+
+    counter = 0
+
+    # =========================
+    # 2.11 Metric Record
+    # =========================
+    train_loss_list = []
+
+    val_loss_list = []
+
+    train_acc_list = []
+
+    val_acc_list = []
+
+    # =========================
+    # 3. Training Loop
+    # =========================
+    for epoch in range(epochs):
+
+        logger.info(
+            f"Epoch [{epoch+1}/{epochs}]"
+        )
+
+        # =========================
+        # Train
+        # =========================
+        model.train()
+
+        train_loss = 0
+
+        correct = 0
+
+        total = 0
+
+        for imgs, labels in train_loader:
+
+            imgs = imgs.to(device)
+
+            labels = labels.to(device)
 
             outputs = model(imgs)
-            loss = loss_fn(outputs, labels)
 
-            val_loss += loss.item()
+            loss = loss_fn(
+                outputs,
+                labels
+            )
+
+            optimizer.zero_grad()
+
+            loss.backward()
+
+            optimizer.step()
+
+            train_loss += loss.item()
 
             preds = outputs.argmax(1)
-            correct += (preds == labels).sum().item()
+
+            correct += (
+                preds == labels
+            ).sum().item()
+
             total += labels.size(0)
 
-            all_preds.extend(preds.cpu().numpy())
-            all_labels.extend(labels.cpu().numpy())
+        train_loss /= len(
+            train_loader
+        )
 
-    val_loss /= len(val_loader)
-    val_acc = correct / total
+        train_acc = (
+            correct / total
+        )
 
-    train_loss_list.append(train_loss)
-    val_loss_list.append(val_loss)
-    train_acc_list.append(train_acc)
-    val_acc_list.append(val_acc)
+        # =========================
+        # Validation
+        # =========================
+        model.eval()
 
-    print(f"Train Loss: {train_loss:.4f} | " 
-          f"Train Acc: {train_acc:.4f} | " 
-          f"Val Loss: {val_loss:.4f} | " 
-          f"Val Acc: {val_acc:.4f}")
+        val_loss = 0
 
-    # early stopping
-    if val_loss < best_val_loss:
-        best_val_loss = val_loss
-        counter = 0
-        save_model(model, model_save_path)
-        print("保存最优模型")
-    else:
-        counter += 1
-        if counter >= patience:
-            print("Early stopping")
-            break
+        correct = 0
 
-    scheduler.step()
+        total = 0
+
+        with torch.no_grad():
+
+            for imgs, labels in val_loader:
+
+                imgs = imgs.to(device)
+
+                labels = labels.to(device)
+
+                outputs = model(imgs)
+
+                loss = loss_fn(
+                    outputs,
+                    labels
+                )
+
+                val_loss += loss.item()
+
+                preds = outputs.argmax(1)
+
+                correct += (
+                    preds == labels
+                ).sum().item()
+
+                total += labels.size(0)
+
+        val_loss /= len(
+            val_loader
+        )
+
+        val_acc = (
+            correct / total
+        )
+
+        # =========================
+        # Save Metrics
+        # =========================
+        train_loss_list.append(
+            train_loss
+        )
+
+        val_loss_list.append(
+            val_loss
+        )
+
+        train_acc_list.append(
+            train_acc
+        )
+
+        val_acc_list.append(
+            val_acc
+        )
+
+        # =========================
+        # Logger
+        # =========================
+        logger.info(
+            f"Train Loss: {train_loss:.4f} | "
+            f"Train Acc: {train_acc:.4f} | "
+            f"Val Loss: {val_loss:.4f} | "
+            f"Val Acc: {val_acc:.4f}"
+        )
+
+        # =========================
+        # TensorBoard
+        # =========================
+        writer.add_scalar(
+            "Loss/Train",
+            train_loss,
+            epoch
+        )
+
+        writer.add_scalar(
+            "Loss/Val",
+            val_loss,
+            epoch
+        )
+
+        writer.add_scalar(
+            "Accuracy/Train",
+            train_acc,
+            epoch
+        )
+
+        writer.add_scalar(
+            "Accuracy/Val",
+            val_acc,
+            epoch
+        )
+
+        current_lr = (
+            optimizer.param_groups[0]["lr"]
+        )
+
+        writer.add_scalar(
+            "Learning_Rate",
+            current_lr,
+            epoch
+        )
+
+        # =========================
+        # Early Stopping
+        # =========================
+        if val_loss < best_val_loss:
+
+            best_val_loss = val_loss
+
+            counter = 0
+
+            save_model(
+                model,
+                model_save_path
+            )
+
+            logger.info(
+                "Best model saved"
+            )
+
+        else:
+
+            counter += 1
+
+            logger.info(
+                f"EarlyStopping "
+                f"{counter}/{patience}"
+            )
+
+            if counter >= patience:
+
+                logger.info(
+                    "Training stopped"
+                )
+
+                break
+
+        # =========================
+        # Scheduler
+        # =========================
+        scheduler.step()
+
+    # =========================
+    # 4. Load Best Model
+    # =========================
+    model.load_state_dict(
+        torch.load(
+            model_save_path,
+            map_location=device
+        )
+    )
+
+    logger.info(
+        "Best model loaded"
+    )
+
+    # =========================
+    # 5. Plot Curves
+    # =========================
+    plot_loss_curve(
+        train_loss_list,
+        val_loss_list,
+        loss_curve_path
+    )
+
+    plot_acc_curve(
+        train_acc_list,
+        val_acc_list,
+        acc_curve_path
+    )
+
+    # =========================
+    # 6. Evaluate
+    # =========================
+
+    evaluate_model(
+        model=model,
+        dataloader=val_loader,
+        device=device,
+        classes=classes,
+        cm_save_path=cm_path
+    )
+
+    # =========================
+    # 7. Save Results
+    # =========================
+    save_results(
+        output_dir,
+        experiment_name,
+        train_acc_list,
+        val_acc_list,
+        best_val_loss
+    )
+
+    logger.info(
+        "Training Finished!"
+    )
+
+    writer.close()
+
 
 # =========================
-# 画图
+# Program Entry
 # =========================
-plt.plot(train_loss_list, label="Train")
-plt.plot(val_loss_list, label="Val")
-plt.legend()
-plt.savefig(loss_curve_path)
-plt.close()
+if __name__ == "__main__":
 
-plt.plot(train_acc_list, label="Train")
-plt.plot(val_acc_list, label="Val")
-plt.legend()
-plt.savefig(acc_curve_path)
-plt.close()
-
-# =========================
-# 混淆矩阵（🔥用最优模型）
-# =========================
-model.load_state_dict(torch.load(model_save_path))
-model.eval()
-
-all_preds, all_labels = [], []
-
-with torch.no_grad():
-    for imgs, labels in val_loader:
-        imgs = imgs.to(device)
-        outputs = model(imgs)
-        preds = outputs.argmax(1)
-
-        all_preds.extend(preds.cpu().numpy())
-        all_labels.extend(labels.numpy())
-
-classes = ['airplane','automobile','bird','cat','deer',
-           'dog','frog','horse','ship','truck']
-
-cm = plot_confusion_matrix(all_labels, all_preds, classes, cm_path)
-
-acc_dict = compute_per_class_accuracy(cm, classes)
-
-print("\nPer-class Accuracy:")
-for k,v in acc_dict.items():
-    print(k, f"{v:.4f}")
+    main()

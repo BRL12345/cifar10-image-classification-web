@@ -1,170 +1,304 @@
-# CIFAR-10 Image Classification: CNN vs ResNet (PyTorch)
+# CIFAR10 Image Classification Web System
 
-## 📌 Project Overview
+基于 PyTorch + FastAPI 的 CIFAR10 图像分类系统。
 
-This project builds a complete deep learning pipeline for image classification on the CIFAR-10 dataset using PyTorch.
-It focuses on comparing a custom Convolutional Neural Network (CNN) with a ResNet-18 model to analyze the impact of network depth and residual connections.
+支持：
 
----
-
-## 🎯 Objectives
-
-* Implement a full training pipeline (data loading, training, evaluation, visualization)
-* Compare CNN and ResNet performance on CIFAR-10
-* Analyze training behavior using loss curves, accuracy curves, and confusion matrices
-* Understand the effect of residual connections (skip connections)
-
----
-
-## 🧠 Models
-
-### 1️⃣ Custom CNN
-
-* 3 convolution blocks (Conv + BN + ReLU + Pooling)
-* Fully connected classifier
-* Lightweight baseline model
-
-### 2️⃣ ResNet-18
-
-* Standard ResNet architecture
-* Uses residual (skip) connections
-* Deeper network with stronger feature extraction ability
+* CNN
+* ResNet18
+* FastAPI REST API
+* HTML Web 页面
+* Top-3 预测结果
+* TensorBoard 可视化
+* 模型信息展示
+* 推理时间统计
 
 ---
 
-## ⚙️ Training Setup
+# Project Structure
 
-* Dataset: CIFAR-10
-* Optimizer: Adam
-* Learning rate: 0.001
-* Batch size: 64
-* Epochs: 30
-* Scheduler: StepLR (step=10, gamma=0.5)
-* Data augmentation:
-
-  * RandomCrop
-  * RandomHorizontalFlip
-* Normalization: CIFAR-10 mean & std
-* Early Stopping: patience = 5
-
----
-
-## 📊 Results
-
-### 🔹 CNN
-
-* Validation Accuracy: **~82%–83%**
-* Training is stable and converges well
-* No obvious overfitting
-* Slight confusion between similar classes (cat vs dog, bird vs airplane)
-
----
-
-### 🔹 ResNet-18
-
-* Validation Accuracy: **~85%–88%**
-* Faster convergence than CNN
-* Higher final accuracy
-* Better performance on difficult classes
-
----
-
-## 📈 Training Analysis
-
-### Accuracy Curve
-
-* CNN: Gradual improvement, stable convergence
-* ResNet: Faster convergence and smoother curve
-
-### Loss Curve
-
-* CNN: Steady decrease, slight fluctuation in later stage
-* ResNet: Faster loss reduction and better optimization
-
----
-
-## 🔍 Confusion Matrix Analysis
-
-### CNN
-
-* Good performance on:
-
-  * automobile, ship, truck
-* Common confusion:
-
-  * cat vs dog
-  * bird vs airplane
-
-### ResNet
-
-* Improved classification across most classes
-* Reduced confusion in:
-
-  * bird vs airplane
-  * deer vs horse
-* Still slight confusion in:
-
-  * cat vs dog (fine-grained features)
-
----
-
-## 🚀 Key Findings
-
-* ResNet significantly outperforms CNN in both accuracy and convergence speed
-* Residual connections help training deeper networks effectively
-* Training strategy (data augmentation, normalization, scheduler) greatly impacts performance
-* Confusion matrix reveals class-level weaknesses beyond overall accuracy
-
----
-
-## 📁 Project Structure
-
-```
-CIFAR10-Project/
-│── train.py
-│── model.py
-│── config.py
-│── utils.py
-│── outputs/
-│   ├── cnn/
-│   └── resnet/
-│── checkpoints/
+```text
+CIRF-10/
+│
+├── models/
+│   ├── cnn.py
+│   └── resnet.py
+│
+├── templates/
+│   └── index.html
+│
+├── checkpoints/
+├── outputs/
+├── runs/
+├── assets/
+│
+├── train.py
+├── infer.py
+├── api.py
+├── config.py
+├── dataset.py
+├── evaluate.py
+├── logger.py
+├── utils.py
+│
+├── requirements.txt
+├── README.md
+└── .gitignore
 ```
 
 ---
 
-## 💡 Future Work
+# Features
 
-* Try deeper models (ResNet34, ResNet50)
-* Add pretrained weights
-* Use advanced augmentation (CutMix, MixUp)
-* Hyperparameter tuning
-* Deploy model (Flask / FastAPI)
-
----
-
-## 🎤 Interview Highlights
-
-* Built a full deep learning training pipeline from scratch
-* Compared CNN vs ResNet with quantitative and visual analysis
-* Improved model performance from ~70% → ~85%+
-* Demonstrated understanding of residual learning and generalization
+* CIFAR10 图像分类
+* CNN 模型训练
+* ResNet18 模型训练
+* 自动保存最佳模型
+* TensorBoard 训练可视化
+* 混淆矩阵评估
+* Top-3 分类预测
+* FastAPI 模型部署
+* HTML Web 页面预测
+* 模型信息展示
+* 推理时间统计
 
 ---
 
-## 🛠 Tech Stack
+# Training Pipeline
+
+训练流程如下：
+
+```text
+Dataset
+   ↓
+DataLoader
+   ↓
+Model
+   ↓
+Train
+   ↓
+Validation
+   ↓
+Save Best Model
+   ↓
+TensorBoard
+```
+
+---
+
+# Web Interface
+
+项目主页：
+
+![Homepage](assets/homepage.png)
+
+---
+
+# Prediction Result
+
+支持 Top-3 分类预测：
+
+![Prediction Result](assets/predict_result.png)
+
+---
+
+# Swagger API
+
+FastAPI 自动生成 API 文档：
+
+![Swagger](assets/swagger.png)
+
+---
+
+# TensorBoard
+
+训练过程可视化：
+
+![TensorBoard](assets/tensorboard.png)
+
+---
+
+# Confusion Matrix
+
+模型评估结果：
+
+![Confusion Matrix](assets/confusion_matrix.png)
+
+---
+
+# Environment
+
+推荐环境：
+
+```bash
+Python 3.9
+PyTorch
+FastAPI
+```
+
+创建环境：
+
+```bash
+conda create -n py39 python=3.9
+conda activate py39
+```
+
+安装依赖：
+
+```bash
+pip install -r requirements.txt
+```
+
+---
+
+# Training
+
+训练模型：
+
+```bash
+python train.py
+```
+
+训练完成后：
+
+```text
+checkpoints/
+    best_model.pth
+```
+
+会自动生成最佳模型权重。
+
+---
+
+# Inference
+
+单张图片预测：
+
+```bash
+python infer.py
+```
+
+预测结果示例：
+
+```text
+{
+    "model": "resnet",
+    "top3": [
+        {
+            "class": "dog",
+            "confidence": 0.9933
+        },
+        {
+            "class": "bird",
+            "confidence": 0.0038
+        },
+        {
+            "class": "cat",
+            "confidence": 0.0028
+        }
+    ],
+    "inference_time": 0.0147
+}
+```
+
+---
+
+# Run API
+
+启动 FastAPI 服务：
+
+```bash
+uvicorn api:app --reload
+```
+
+打开浏览器：
+
+```text
+http://127.0.0.1:8000
+```
+
+---
+
+# API Documentation
+
+Swagger：
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+ReDoc：
+
+```text
+http://127.0.0.1:8000/redoc
+```
+
+---
+
+# Tech Stack
 
 * Python
 * PyTorch
-* torchvision
-* matplotlib
-* numpy
+* TorchVision
+* FastAPI
+* Jinja2
+* TensorBoard
+* NumPy
+* Matplotlib
+* Seaborn
+* Scikit-Learn
+* Pillow
 
 ---
 
-## 📬 Author
+# Results
 
-Ronglin Bai
-(Master Student in Artificial Intelligence)
+本项目实现了：
+
+* 图像分类训练流程
+* 模型评估流程
+* 模型推理流程
+* Web 部署流程
+
+完成了从：
+
+```text
+Model Training
+      ↓
+Model Evaluation
+      ↓
+Model Inference
+      ↓
+FastAPI Deployment
+      ↓
+Web Application
+```
+
+的完整开发过程。
 
 ---
+
+# Future Work
+
+后续计划：
+
+* YOLOv8 Object Detection
+* Medical Image Segmentation
+* UNet
+* VM-UNet
+* Vision Transformer (ViT)
+
+---
+
+# Author
+
+Bai Ronglin
+
+Artificial Intelligence Graduate Student
+
+Research Interests:
+
+* Medical Image Analysis
+* Deep Learning
+* AI for Healthcare
+* Precision Nutrition
