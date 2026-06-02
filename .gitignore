@@ -1,29 +1,29 @@
 # Python
-
-**pycache**/
+__pycache__/
 *.pyc
 
 # PyTorch
-
 *.pth
 
-# TensorBoard
+# Dataset
+data/
 
+# Test Images
+cat.jpg
+dog.jpg
+
+# TensorBoard
 runs/
 
 # Outputs
-
 outputs/
 
 # Checkpoints
-
 checkpoints/
 
 # IDE
-
 .idea/
 
 # System
-
 .DS_Store
 Thumbs.db
